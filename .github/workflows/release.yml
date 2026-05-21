@@ -1,0 +1,63 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Publish (self-contained win-x64)
+        run: dotnet publish DellBiosTool.csproj -c Release -r win-x64 --self-contained -o publish
+
+      - name: Create ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          Compress-Archive -Path publish/* -DestinationPath "DellBiosTool-$tag-win-x64.zip"
+          Write-Host "Created DellBiosTool-$tag-win-x64.zip"
+          Get-Item "DellBiosTool-$tag-win-x64.zip" | Select-Object Name, Length
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: DellBiosTool-${{ github.ref_name }}-win-x64.zip
+          name: Dell BIOS Tool ${{ github.ref_name }}
+          body: |
+            ## Dell BIOS Tool ${{ github.ref_name }}
+
+            Windows GUI tool for inspecting and editing Dell BIOS/SPI flash images.
+
+            ### Download
+
+            1. Download **`DellBiosTool-${{ github.ref_name }}-win-x64.zip`** from the assets below.
+            2. Extract the ZIP anywhere.
+            3. Run **`DellBiosTool.exe`**.
+
+            No .NET installation required — fully self-contained Windows x64 executable.
+
+            ### What's included
+            - Extract BIOS binary from Dell update EXE
+            - Browse BIOS structure (IFD regions + UEFI firmware volumes)
+            - Service tag viewer and editor
+            - Windows OEM key (MSDM) viewer and editor
+            - Flash Region Merge (combine regions from two SPI chip dumps)
+
+            ### ⚠️ Warnings
+            - Always back up your original BIOS before making any changes.
+            - Modifying BIOS images incorrectly can brick your system.
+            - See [README](https://github.com/negoti8za/DellBiosTool#️-warnings--disclaimers) for full warnings.
